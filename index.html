@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VRFS Major Awards</title>
+
+<!-- Firebase -->
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-storage.js"></script>
+
+<style>
+body {font-family: Arial, sans-serif; margin:0; background:#111; color:#fff;}
+header {display:flex; justify-content:space-between; padding:1rem 2rem; background:#000; position:sticky; top:0; z-index:1000;}
+header .logo img {height:50px;}
+header nav a {margin-left:1rem; text-decoration:none; color:#fff; transition:color 0.3s;}
+header nav a:hover {color:#ffeb3b;}
+section {padding:3rem 2rem;}
+.hero {text-align:center; padding:4rem 2rem; background:linear-gradient(90deg,#ffeb3b 0%,#000 100%); color:#000;}
+.cards {display:flex; flex-wrap:wrap; gap:1rem;}
+.card {background:#222; padding:1rem; border-radius:10px; flex:1 1 200px; transition:transform 0.3s; text-align:center;}
+.card:hover {transform:scale(1.05);}
+table {width:100%; border-collapse:collapse; margin-top:1rem;}
+table th, table td {border:1px solid #555; padding:0.5rem; text-align:center;}
+footer {text-align:center; padding:2rem; background:#000; color:#ffeb3b;}
+button {background:#ffeb3b; border:none; padding:0.5rem 1rem; border-radius:5px; cursor:pointer; transition:transform 0.2s;}
+button:hover {transform:scale(1.05);}
+.pfp {width:60px; height:60px; border-radius:50%; object-fit:cover; margin-bottom:0.5rem;}
+input[type="file"] {margin-top:0.5rem;}
+.carousel {display:flex; overflow-x:auto; gap:1rem; padding:1rem 0;}
+.carousel::-webkit-scrollbar {display:none;}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo"><img src="https://cdn.discordapp.com/icons/1201538365481295892/19f77e7ae61b9f7a96cb50afa9f534d7.png" alt="VRFS Logo"></div>
+  <nav>
+    <a href="#home">Home</a>
+    <a href="#teams">Teams</a>
+    <a href="#players">Players</a>
+    <a href="#matches">Matches</a>
+    <a href="#admin">Admin</a>
+  </nav>
+</header>
+
+<section id="home" class="hero">
+  <h1>Welcome to VRFS Major Awards</h1>
+  <p>The ultimate esports tournament platform</p>
+</section>
+
+<section id="teams">
+  <h2>Teams</h2>
+  <div id="team-carousel" class="carousel"></div>
+</section>
+
+<section id="players">
+  <h2>Players</h2>
+  <div id="player-list" class="cards"></div>
+</section>
+
+<section id="matches">
+  <h2>Matches</h2>
+  <table>
+    <thead>
+      <tr><th>Date</th><th>Team 1</th><th>Team 2</th><th>Score</th></tr>
+    </thead>
+    <tbody id="match-list"></tbody>
+  </table>
+</section>
+
+<section id="admin">
+  <h2>Admin Panel</h2>
+  <p>Login via Firebase to manage teams, players, matches, and assign points.</p>
+  <button onclick="login()">Admin Login</button>
+  <div id="admin-controls" style="display:none; margin-top:1rem;">
+    <h3>Admin Controls</h3>
+    <button onclick="addSampleTeam()">Add Team</button>
+    <button onclick="addSamplePlayer()">Add Player</button>
+    <button onclick="addSampleMatch()">Add Match</button>
+
+    <h4>Assign Player Points</h4>
+    <select id="player-select"></select>
+    <select id="point-category">
+      <option value="goals">Goals</option>
+      <option value="cleanSheets">Clean Sheets</option>
+      <option value="assists">Assists</option>
+    </select>
+    <input type="number" id="point-value" placeholder="Points" min="1">
+    <button onclick="assignPoints()">Give Points</button>
+  </div>
+</section>
+
+<footer>
+  <p>© 2025 VRFS Major Awards</p>
+</footer>
+
+<script>
+const firebaseConfig = {
+  apiKey: "YOUR_API_KEY",
+  authDomain: "YOUR_PROJECT.firebaseapp.com",
+  projectId: "YOUR_PROJECT_ID",
+  storageBucket: "YOUR_PROJECT.appspot.com",
+  messagingSenderId: "SENDER_ID",
+  appId: "APP_ID"
+};
+const app = firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth();
+const db = firebase.firestore();
+const storage = firebase.storage();
+
+function login() {
+  const provider = new firebase.auth.GoogleAuthProvider();
+  auth.signInWithPopup(provider).then(result => {
+    alert(`Logged in as ${result.user.displayName}`);
+    document.getElementById('admin-controls').style.display = 'block';
+    populatePlayerSelect();
+  }).catch(error => {console.error(error); alert('Login failed');});
+}
+
+async function loadTeams() {
+  const teams = await db.collection('teams').get();
+  const carousel = document.getElementById('team-carousel');
+  carousel.innerHTML = '';
+  teams.forEach(doc => {
+    const data = doc.data();
+    const card = document.createElement('div');
+    card.className = 'card';
+    const logoImg = data.logoURL ? `<img src="${data.logoURL}" class='pfp'>` : '';
+    card.innerHTML = `${logoImg}<h3>${data.name}</h3><p>${data.desc}</p>`;
+    carousel.appendChild(card);
+  });
+}
+
+async function loadPlayers() {
+  const players = await db.collection('players').get();
+  const container = document.getElementById('player-list');
+  container.innerHTML = '';
+  players.forEach(doc => {
+    const data = doc.data();
+    const card = document.createElement('div');
+    card.className = 'card';
+    const pfpImg = data.pfpURL ? `<img src="${data.pfpURL}" class='pfp'>` : '';
+    const pointsText = `Points - Goals: ${data.goals||0}, Clean Sheets: ${data.cleanSheets||0}, Assists: ${data.assists||0}`;
+    card.innerHTML = `${pfpImg}<h3>${data.name}</h3><p>Role: ${data.role}</p><p>${pointsText}</p><button onclick='alert("Discord linking placeholder")'>Link Discord</button>`;
+    container.appendChild(card);
+  });
+  populatePlayerSelect();
+}
+
+async function loadMatches() {
+  const matches = await db.collection('matches').get();
+  const tbody = document.getElementById('match-list');
+  tbody.innerHTML = '';
+  matches.forEach(doc => {
+    const data = doc.data();
+    const row = document.createElement('tr');
+    row.innerHTML = `<td>${data.date}</td><td>${data.team1}</td><td>${data.team2}</td><td>${data.score}</td>`;
+    tbody.appendChild(row);
+  });
+}
+
+function populatePlayerSelect() {
+  const select = document.getElementById('player-select');
+  select.innerHTML = '';
+  db.collection('players').get().then(players => {
+    players.forEach(doc => {
+      const option = document.createElement('option');
+      option.value = doc.id;
+      option.textContent = doc.data().name;
+      select.appendChild(option);
+    });
+  });
+}
+
+async function assignPoints() {
+  const playerId = document.getElementById('player-select').value;
+  const category = document.getElementById('point-category').value;
+  const value = parseInt(document.getElementById('point-value').value);
+  if(!playerId || !value || value <= 0) return alert('Select a player and valid points');
+
+  const playerRef = db.collection('players').doc(playerId);
+  await db.runTransaction(async (transaction) => {
+    const doc = await transaction.get(playerRef);
+    const currentPoints = doc.data()[category] || 0;
+    transaction.update(playerRef, {[category]: currentPoints + value});
+  });
+  alert(`Added ${value} points to ${category}`);
+  loadPlayers();
+}
+
+function addSampleTeam() {
+  const name = prompt('Team Name:');
+  const desc = prompt('Team Description:');
+  const fileInput = document.createElement('input');
+  fileInput.type='file';
+  fileInput.onchange = async e => {
+    const file = e
